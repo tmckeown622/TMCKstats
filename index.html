@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TMCK Stats — Ballymena Rugby</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080f09;
+      --bg-2:      #0d1a0f;
+      --bg-3:      #111f13;
+      --surface:   #172219;
+      --border:    #243328;
+      --grass:     #2dbd58;
+      --grass-dim: #1e8a3f;
+      --amber:     #c8a030;
+      --cream:     #eeeadf;
+      --muted:     #7a9480;
+      --danger:    #c84040;
+      --font-head: 'Barlow Condensed', sans-serif;
+      --font-body: 'Barlow', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--cream);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.6;
+    }
+
+    /* Pitch stripe pattern */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        180deg,
+        transparent 0px,
+        transparent 48px,
+        rgba(45,189,88,0.012) 48px,
+        rgba(45,189,88,0.012) 96px
+      );
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      min-height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      background: var(--bg-2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .sidebar-brand {
+      padding: 28px 24px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--grass);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .brand-name {
+      font-family: var(--font-head);
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: var(--cream);
+    }
+
+    .brand-club {
+      font-family: var(--font-body);
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      letter-spacing: 0.03em;
+    }
+
+    /* Pitch icon */
+    .pitch-icon {
+      display: block;
+      margin: 20px auto 0;
+    }
+
+    .sidebar-nav {
+      padding: 16px 0;
+      flex: 1;
+    }
+
+    .nav-section {
+      padding: 8px 24px 4px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 24px;
+      cursor: pointer;
+      border-left: 2px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .nav-item:hover {
+      background: var(--bg-3);
+      color: var(--cream);
+    }
+
+    .nav-item.active {
+      border-left-color: var(--grass);
+      color: var(--cream);
+      background: linear-gradient(90deg, rgba(45,189,88,0.08) 0%, transparent 100%);
+    }
+
+    .nav-item svg { flex-shrink: 0; }
+
+    .sidebar-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+    }
+
+    .season-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .season-badge span {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    /* ── Main content ── */
+    main {
+      overflow-x: hidden;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Top bar ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 40px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8,15,9,0.8);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .page-title {
+      font-family: var(--font-head);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--cream);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--grass);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--grass);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* ── Dashboard ── */
+    .dashboard {
+      padding: 32px 40px;
+    }
+
+    /* KPI Cards */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px 22px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+      cursor: default;
+    }
+
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 100%;
+    }
+
+    .kpi-card.green::before { background: var(--grass); }
+    .kpi-card.amber::before { background: var(--amber); }
+    .kpi-card.blue::before { background: #3d8bcd; }
+    .kpi-card.red::before { background: var(--danger); }
+
+    .kpi-card:hover {
+      border-color: rgba(45,189,88,0.3);
+      transform: translateY(-1px);
+    }
+
+    .kpi-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-head);
+      font-size: 42px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--cream);
+    }
+
+    .kpi-delta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      margin-top: 6px;
+      color: var(--muted);
+    }
+
+    .kpi-delta.up { color: var(--grass); }
+    .kpi-delta.down { color: var(--danger); }
+
+    /* Grid layout for tables + chart area */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 20px;
+    }
+
+    /* ── Table ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-family: var(--font-head);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--cream);
+    }
+
+    .card-meta {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 10px 20px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-weight: 500;
+    }
+
+    th.num { text-align: right; }
+
+    td {
+      padding: 12px 20px;
+      font-size: 14px;
+      border-bottom: 1px solid rgba(36,51,40,0.5);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: rgba(45,189,88,0.03); }
+
+    td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .player-cell {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .player-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-head);
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .player-name {
+      font-weight: 600;
+      color: var(--cream);
+    }
+
+    .player-pos {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid;
+    }
+
+    .badge-green { color: var(--grass); border-color: rgba(45,189,88,0.3); background: rgba(45,189,88,0.06); }
+    .badge-amber { color: var(--amber); border-color: rgba(200,160,48,0.3); background: rgba(200,160,48,0.06); }
+    .badge-muted { color: var(--muted); border-color: var(--border); }
+
+    /* Bar in table */
+    .stat-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .stat-bar {
+      width: 60px;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .stat-bar-fill {
+      height: 100%;
+      background: var(--grass);
+      border-radius: 2px;
+      transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+    }
+
+    /* ── Side panel ── */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .next-fixture {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px;
+    }
+
+    .fixture-vs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 0;
+    }
+
+    .fixture-team {
+      flex: 1;
+      text-align: center;
+    }
+
+    .fixture-team-name {
+      font-family: var(--font-head);
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--cream);
+    }
+
+    .fixture-team-code {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .fixture-vs-sep {
+      font-family: var(--font-head);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--border);
+    }
+
+    .fixture-info {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .fixture-info-item label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .fixture-info-item span {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--cream);
+    }
+
+    .top-performer {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px;
+    }
+
+    .performer-stat {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin: 12px 0 4px;
+    }
+
+    .performer-stat-val {
+      font-family: var(--font-head);
+      font-size: 48px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--grass);
+    }
+
+    .performer-stat-unit {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .performer-name {
+      font-family: var(--font-head);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cream);
+    }
+
+    .performer-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Players page ── */
+    .players-content {
+      padding: 32px 40px;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-btn:hover, .filter-btn.active {
+      border-color: var(--grass);
+      color: var(--grass);
+      background: rgba(45,189,88,0.06);
+    }
+
+    /* ── Training page ── */
+    .training-content {
+      padding: 32px 40px;
+    }
+
+    .session-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .session-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 80px 1fr auto;
+      gap: 20px;
+      align-items: center;
+      transition: border-color 0.2s;
+    }
+
+    .session-card:hover { border-color: rgba(45,189,88,0.25); }
+
+    .session-date {
+      text-align: center;
+    }
+
+    .session-date-day {
+      font-family: var(--font-head);
+      font-size: 36px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--cream);
+    }
+
+    .session-date-month {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .session-divider {
+      width: 1px;
+      height: 48px;
+      background: var(--border);
+    }
+
+    .session-info {
+      padding-left: 4px;
+    }
+
+    .session-title {
+      font-family: var(--font-head);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--cream);
+      margin-bottom: 4px;
+    }
+
+    .session-tags {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .session-metrics {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .session-metric-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--cream);
+    }
+
+    .session-metric-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .sidebar {
+        position: static;
+        height: auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        padding: 0;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .sidebar-brand {
+        padding: 16px 20px;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+      }
+
+      .pitch-icon { display: none; }
+
+      .sidebar-nav {
+        display: flex;
+        flex-direction: row;
+        padding: 0;
+        flex: 1;
+        overflow-x: auto;
+      }
+
+      .nav-section { display: none; }
+
+      .nav-item {
+        padding: 16px 16px;
+        border-left: none;
+        border-bottom: 2px solid transparent;
+        white-space: nowrap;
+      }
+
+      .nav-item.active {
+        border-left: none;
+        border-bottom-color: var(--grass);
+        background: none;
+      }
+
+      .sidebar-footer { display: none; }
+
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+
+      .content-grid { grid-template-columns: 1fr; }
+
+      .dashboard, .players-content, .training-content { padding: 20px; }
+
+      .topbar { padding: 14px 20px; }
+
+      .session-card { grid-template-columns: 60px 1fr; }
+      .session-metrics { display: none; }
+    }
+
+    @media (max-width: 480px) {
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-value { font-size: 32px; }
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .page.active .kpi-card {
+      animation: fadeIn 0.3s ease both;
+    }
+
+    .page.active .kpi-card:nth-child(1) { animation-delay: 0.05s; }
+    .page.active .kpi-card:nth-child(2) { animation-delay: 0.1s; }
+    .page.active .kpi-card:nth-child(3) { animation-delay: 0.15s; }
+    .page.active .kpi-card:nth-child(4) { animation-delay: 0.2s; }
+
+    .page.active .card,
+    .page.active .session-card,
+    .page.active .next-fixture,
+    .page.active .top-performer {
+      animation: fadeIn 0.35s ease both;
+      animation-delay: 0.15s;
+    }
+
+    /* scrollbar */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-label">Season 2025–26</div>
+      <div class="brand-name">TMCK<br>STATS</div>
+      <div class="brand-club">Ballymena RFC</div>
+
+      <!-- Mini pitch SVG -->
+      <svg class="pitch-icon" width="120" height="60" viewBox="0 0 120 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="118" height="58" rx="2" stroke="#243328" stroke-width="1.5"/>
+        <line x1="60" y1="1" x2="60" y2="59" stroke="#243328" stroke-width="1"/>
+        <circle cx="60" cy="30" r="10" stroke="#243328" stroke-width="1"/>
+        <rect x="1" y="18" width="14" height="24" stroke="#243328" stroke-width="1"/>
+        <rect x="105" y="18" width="14" height="24" stroke="#243328" stroke-width="1"/>
+        <circle cx="60" cy="30" r="1.5" fill="#2dbd58"/>
+      </svg>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section">Overview</div>
+      <div class="nav-item active" data-page="dashboard">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="1" width="5" height="5" rx="0.5" stroke="currentColor" stroke-width="1.2"/><rect x="8" y="1" width="5" height="5" rx="0.5" stroke="currentColor" stroke-width="1.2"/><rect x="1" y="8" width="5" height="5" rx="0.5" stroke="currentColor" stroke-width="1.2"/><rect x="8" y="8" width="5" height="5" rx="0.5" stroke="currentColor" stroke-width="1.2"/></svg>
+        Dashboard
+      </div>
+
+      <div class="nav-section">Data</div>
+      <div class="nav-item" data-page="players">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="4.5" r="2.5" stroke="currentColor" stroke-width="1.2"/><path d="M2 12c0-2.76 2.24-5 5-5s5 2.24 5 5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+        Players
+      </div>
+      <div class="nav-item" data-page="training">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><rect x="1" y="3" width="12" height="9" rx="1" stroke="currentColor" stroke-width="1.2"/><path d="M5 3V2M9 3V2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M1 6h12" stroke="currentColor" stroke-width="1.2"/></svg>
+        Training
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="season-badge">
+        <div>Round <span>14</span> / 22</div>
+        <div style="margin-top:4px">Last updated: <span>Today</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main>
+
+    <!-- DASHBOARD PAGE -->
+    <section class="page active" id="page-dashboard">
+      <div class="topbar">
+        <div class="page-title">Dashboard</div>
+        <div class="topbar-right">
+          <div class="live-badge"><div class="live-dot"></div> Live</div>
+        </div>
+      </div>
+
+      <div class="dashboard">
+        <!-- KPI row -->
+        <div class="kpi-grid">
+          <div class="kpi-card green">
+            <div class="kpi-label">Wins this season</div>
+            <div class="kpi-value">9</div>
+            <div class="kpi-delta up">+2 vs last season</div>
+          </div>
+          <div class="kpi-card amber">
+            <div class="kpi-label">Tries scored</div>
+            <div class="kpi-value">47</div>
+            <div class="kpi-delta up">+11 vs last season</div>
+          </div>
+          <div class="kpi-card blue">
+            <div class="kpi-label">Avg. meters / match</div>
+            <div class="kpi-value">612</div>
+            <div class="kpi-delta up">+38 vs last season</div>
+          </div>
+          <div class="kpi-card red">
+            <div class="kpi-label">Losses</div>
+            <div class="kpi-value">4</div>
+            <div class="kpi-delta down">-1 vs last season</div>
+          </div>
+        </div>
+
+        <!-- Content grid -->
+        <div class="content-grid">
+          <!-- Player stats table -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Player Leaderboard</div>
+              <div class="card-meta">Season 2025–26</div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Player</th>
+                  <th class="num">Tries</th>
+                  <th class="num">Tackles</th>
+                  <th class="num">Meters</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--amber);font-weight:700">01</span></td>
+                  <td>
+                    <div class="player-cell">
+                      <div class="player-avatar" style="background:rgba(45,189,88,0.12);color:var(--grass)">CM</div>
+                      <div>
+                        <div class="player-name">Ciarán Murphy</div>
+                        <div class="player-pos">Wing</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">11</td>
+                  <td class="num">34</td>
+                  <td class="num">
+                    <div class="stat-bar-wrap">
+                      <span>843</span>
+                      <div class="stat-bar"><div class="stat-bar-fill" style="width:100%"></div></div>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">02</span></td>
+                  <td>
+                    <div class="player-cell">
+                      <div class="player-avatar" style="background:rgba(61,139,205,0.12);color:#3d8bcd">PO</div>
+                      <div>
+                        <div class="player-name">Pádraig O'Neill</div>
+                        <div class="player-pos">Flanker</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">7</td>
+                  <td class="num">89</td>
+                  <td class="num">
+                    <div class="stat-bar-wrap">
+                      <span>521</span>
+                      <div class="stat-bar"><div class="stat-bar-fill" style="width:62%"></div></div>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">03</span></td>
+                  <td>
+                    <div class="player-cell">
+                      <div class="player-avatar" style="background:rgba(200,160,48,0.12);color:var(--amber)">SD</div>
+                      <div>
+                        <div class="player-name">Seán Doherty</div>
+                        <div class="player-pos">Fly-half</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">6</td>
+                  <td class="num">41</td>
+                  <td class="num">
+                    <div class="stat-bar-wrap">
+                      <span>487</span>
+                      <div class="stat-bar"><div class="stat-bar-fill" style="width:58%"></div></div>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">04</span></td>
+                  <td>
+                    <div class="player-cell">
+                      <div class="player-avatar" style="background:rgba(200,64,64,0.12);color:var(--danger)">NM</div>
+                      <div>
+                        <div class="player-name">Niall McFaul</div>
+                        <div class="player-pos">No. 8</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">5</td>
+                  <td class="num">76</td>
+                  <td class="num">
+                    <div class="stat-bar-wrap">
+                      <span>394</span>
+                      <div class="stat-bar"><div class="stat-bar-fill" style="width:47%"></div></div>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">05</span></td>
+                  <td>
+                    <div class="player-cell">
+                      <div class="player-avatar" style="background:rgba(122,148,128,0.12);color:var(--muted)">CB</div>
+                      <div>
+                        <div class="player-name">Conor Bradley</div>
+                        <div class="player-pos">Fullback</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">4</td>
+                  <td class="num">58</td>
+                  <td class="num">
+                    <div class="stat-bar-wrap">
+                      <span>371</span>
+                      <div class="stat-bar"><div class="stat-bar-fill" style="width:44%"></div></div>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">06</span></td>
+                  <td>
+                    <div class="player-cell">
+                      <div class="player-avatar" style="background:rgba(45,189,88,0.08);color:var(--grass)">FO</div>
+                      <div>
+                        <div class="player-name">Fionn O'Kane</div>
+                        <div class="player-pos">Centre</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="num">3</td>
+                  <td class="num">62</td>
+                  <td class="num">
+                    <div class="stat-bar-wrap">
+                      <span>318</span>
+                      <div class="stat-bar"><div class="stat-bar-fill" style="width:38%"></div></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Right panel -->
+          <div class="side-panel">
+            <!-- Next fixture -->
+            <div class="next-fixture">
+              <div class="card-title" style="font-size:11px;letter-spacing:0.14em">Next Fixture</div>
+              <div class="fixture-vs">
+                <div class="fixture-team">
+                  <div class="fixture-team-name">TMCK</div>
+                  <div class="fixture-team-code">Ballymena</div>
+                </div>
+                <div class="fixture-vs-sep">vs</div>
+                <div class="fixture-team">
+                  <div class="fixture-team-name">CYM</div>
+                  <div class="fixture-team-code">Cooke RFC</div>
+                </div>
+              </div>
+              <div class="fixture-info">
+                <div class="fixture-info-item">
+                  <label>Date</label>
+                  <span>Sat 7 Jun</span>
+                </div>
+                <div class="fixture-info-item">
+                  <label>Kick-off</label>
+                  <span>14:30</span>
+                </div>
+                <div class="fixture-info-item">
+                  <label>Venue</label>
+                  <span>Eaton Park</span>
+                </div>
+                <div class="fixture-info-item">
+                  <label>Round</label>
+                  <span>15 of 22</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top performer -->
+            <div class="top-performer">
+              <div class="card-title" style="font-size:11px;letter-spacing:0.14em">Top Performer</div>
+              <div class="performer-stat">
+                <div class="performer-stat-val">11</div>
+                <div class="performer-stat-unit">tries</div>
+              </div>
+              <div class="performer-name">Ciarán Murphy</div>
+              <div class="performer-label" style="margin-top:4px">Wing — Season 2025–26</div>
+
+              <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+                <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                  <span style="font-family:var(--font-mono);font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted)">Conversion rate</span>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:var(--grass)">78.3%</span>
+                </div>
+                <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden">
+                  <div style="width:78.3%;height:100%;background:var(--grass);border-radius:2px"></div>
+                </div>
+              </div>
+
+              <div style="margin-top:12px;display:flex;gap:8px">
+                <span class="badge badge-green">In form</span>
+                <span class="badge badge-amber">Captain pick</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PLAYERS PAGE -->
+    <section class="page" id="page-players">
+      <div class="topbar">
+        <div class="page-title">Players</div>
+        <div class="topbar-right">
+          <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">24 registered</span>
+        </div>
+      </div>
+
+      <div class="players-content">
+        <div class="filter-bar">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="forwards">Forwards</button>
+          <button class="filter-btn" data-filter="backs">Backs</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Full Squad</div>
+            <div class="card-meta">Season 2025–26 • All stats</div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Player</th>
+                <th>Position</th>
+                <th class="num">Tries</th>
+                <th class="num">Tackles</th>
+                <th class="num">Meters</th>
+                <th class="num">Conv %</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-group="backs">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--amber)">01</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(45,189,88,0.12);color:var(--grass)">CM</div><div><div class="player-name">Ciarán Murphy</div></div></div></td>
+                <td><span class="badge badge-muted">Wing</span></td>
+                <td class="num">11</td>
+                <td class="num">34</td>
+                <td class="num">843</td>
+                <td class="num" style="color:var(--grass)">78.3%</td>
+                <td><span class="badge badge-green">Available</span></td>
+              </tr>
+              <tr data-group="forwards">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">02</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(61,139,205,0.12);color:#3d8bcd">PO</div><div><div class="player-name">Pádraig O'Neill</div></div></div></td>
+                <td><span class="badge badge-muted">Flanker</span></td>
+                <td class="num">7</td>
+                <td class="num">89</td>
+                <td class="num">521</td>
+                <td class="num" style="color:var(--grass)">71.4%</td>
+                <td><span class="badge badge-green">Available</span></td>
+              </tr>
+              <tr data-group="backs">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">03</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(200,160,48,0.12);color:var(--amber)">SD</div><div><div class="player-name">Seán Doherty</div></div></div></td>
+                <td><span class="badge badge-muted">Fly-half</span></td>
+                <td class="num">6</td>
+                <td class="num">41</td>
+                <td class="num">487</td>
+                <td class="num" style="color:var(--amber)">66.7%</td>
+                <td><span class="badge badge-amber">Injured</span></td>
+              </tr>
+              <tr data-group="forwards">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">04</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(200,64,64,0.12);color:var(--danger)">NM</div><div><div class="player-name">Niall McFaul</div></div></div></td>
+                <td><span class="badge badge-muted">No. 8</span></td>
+                <td class="num">5</td>
+                <td class="num">76</td>
+                <td class="num">394</td>
+                <td class="num" style="color:var(--grass)">80.0%</td>
+                <td><span class="badge badge-green">Available</span></td>
+              </tr>
+              <tr data-group="backs">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">05</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(122,148,128,0.12);color:var(--muted)">CB</div><div><div class="player-name">Conor Bradley</div></div></div></td>
+                <td><span class="badge badge-muted">Fullback</span></td>
+                <td class="num">4</td>
+                <td class="num">58</td>
+                <td class="num">371</td>
+                <td class="num" style="color:var(--grass)">75.0%</td>
+                <td><span class="badge badge-green">Available</span></td>
+              </tr>
+              <tr data-group="backs">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">06</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(45,189,88,0.08);color:var(--grass)">FO</div><div><div class="player-name">Fionn O'Kane</div></div></div></td>
+                <td><span class="badge badge-muted">Centre</span></td>
+                <td class="num">3</td>
+                <td class="num">62</td>
+                <td class="num">318</td>
+                <td class="num" style="color:var(--amber)">66.7%</td>
+                <td><span class="badge badge-green">Available</span></td>
+              </tr>
+              <tr data-group="forwards">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">07</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(61,139,205,0.08);color:#3d8bcd">BM</div><div><div class="player-name">Brendan McCann</div></div></div></td>
+                <td><span class="badge badge-muted">Prop</span></td>
+                <td class="num">2</td>
+                <td class="num">104</td>
+                <td class="num">189</td>
+                <td class="num" style="color:var(--muted)">50.0%</td>
+                <td><span class="badge badge-green">Available</span></td>
+              </tr>
+              <tr data-group="forwards">
+                <td><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">08</span></td>
+                <td><div class="player-cell"><div class="player-avatar" style="background:rgba(200,64,64,0.08);color:var(--danger)">DQ</div><div><div class="player-name">Darragh Quinn</div></div></div></td>
+                <td><span class="badge badge-muted">Hooker</span></td>
+                <td class="num">1</td>
+                <td class="num">91</td>
+                <td class="num">142</td>
+                <td class="num" style="color:var(--muted)">100%</td>
+                <td><span class="badge badge-muted">Suspended</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRAINING PAGE -->
+    <section class="page" id="page-training">
+      <div class="topbar">
+        <div class="page-title">Training Sessions</div>
+        <div class="topbar-right">
+          <span style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">14 logged this season</span>
+        </div>
+      </div>
+
+      <div class="training-content">
+        <div class="session-list">
+
+          <div class="session-card">
+            <div class="session-date">
+              <div class="session-date-day">28</div>
+              <div class="session-date-month">May</div>
+            </div>
+            <div class="session-divider"></div>
+            <div class="session-info">
+              <div class="session-title">Contact & Lineout Drills</div>
+              <div class="session-tags">
+                <span class="badge badge-green">High intensity</span>
+                <span class="badge badge-muted">22 players</span>
+                <span class="badge badge-muted">90 min</span>
+              </div>
+            </div>
+            <div class="session-metrics">
+              <div class="session-metric-val">91%</div>
+              <div class="session-metric-label">Attendance</div>
+            </div>
+          </div>
+
+          <div class="session-card">
+            <div class="session-date">
+              <div class="session-date-day">21</div>
+              <div class="session-date-month">May</div>
+            </div>
+            <div class="session-divider"></div>
+            <div class="session-info">
+              <div class="session-title">Pre-Match Activation</div>
+              <div class="session-tags">
+                <span class="badge badge-amber">Medium intensity</span>
+                <span class="badge badge-muted">18 players</span>
+                <span class="badge badge-muted">45 min</span>
+              </div>
+            </div>
+            <div class="session-metrics">
+              <div class="session-metric-val">75%</div>
+              <div class="session-metric-label">Attendance</div>
+            </div>
+          </div>
+
+          <div class="session-card">
+            <div class="session-date">
+              <div class="session-date-day">14</div>
+              <div class="session-date-month">May</div>
+            </div>
+            <div class="session-divider"></div>
+            <div class="session-info">
+              <div class="session-title">Scrummaging & Set Piece</div>
+              <div class="session-tags">
+                <span class="badge badge-green">High intensity</span>
+                <span class="badge badge-muted">20 players</span>
+                <span class="badge badge-muted">75 min</span>
+              </div>
+            </div>
+            <div class="session-metrics">
+              <div class="session-metric-val">83%</div>
+              <div class="session-metric-label">Attendance</div>
+            </div>
+          </div>
+
+          <div class="session-card">
+            <div class="session-date">
+              <div class="session-date-day">07</div>
+              <div class="session-date-month">May</div>
+            </div>
+            <div class="session-divider"></div>
+            <div class="session-info">
+              <div class="session-title">Backs Handling & Running Lines</div>
+              <div class="session-tags">
+                <span class="badge badge-amber">Medium intensity</span>
+                <span class="badge badge-muted">12 players</span>
+                <span class="badge badge-muted">60 min</span>
+              </div>
+            </div>
+            <div class="session-metrics">
+              <div class="session-metric-val">100%</div>
+              <div class="session-metric-label">Attendance</div>
+            </div>
+          </div>
+
+          <div class="session-card">
+            <div class="session-date">
+              <div class="session-date-day">30</div>
+              <div class="session-date-month">Apr</div>
+            </div>
+            <div class="session-divider"></div>
+            <div class="session-info">
+              <div class="session-title">Fitness — Pitch Conditioning</div>
+              <div class="session-tags">
+                <span class="badge badge-green">High intensity</span>
+                <span class="badge badge-muted">24 players</span>
+                <span class="badge badge-muted">80 min</span>
+              </div>
+            </div>
+            <div class="session-metrics">
+              <div class="session-metric-val">100%</div>
+              <div class="session-metric-label">Attendance</div>
+            </div>
+          </div>
+
+          <div class="session-card">
+            <div class="session-date">
+              <div class="session-date-day">23</div>
+              <div class="session-date-month">Apr</div>
+            </div>
+            <div class="session-divider"></div>
+            <div class="session-info">
+              <div class="session-title">Defence Patterns & Blitz</div>
+              <div class="session-tags">
+                <span class="badge badge-amber">Medium intensity</span>
+                <span class="badge badge-muted">19 players</span>
+                <span class="badge badge-muted">70 min</span>
+              </div>
+            </div>
+            <div class="session-metrics">
+              <div class="session-metric-val">79%</div>
+              <div class="session-metric-label">Attendance</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // Navigation
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const page = item.dataset.page;
+
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+
+      item.classList.add('active');
+      document.getElementById('page-' + page).classList.add('active');
+
+      // Animate bars on dashboard
+      if (page === 'dashboard') {
+        setTimeout(() => {
+          document.querySelectorAll('.stat-bar-fill').forEach(bar => {
+            const w = bar.style.width;
+            bar.style.width = '0%';
+            setTimeout(() => { bar.style.width = w; }, 50);
+          });
+        }, 100);
+      }
+    });
+  });
+
+  // Position filter
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      const filter = btn.dataset.filter;
+      document.querySelectorAll('tr[data-group]').forEach(row => {
+        if (filter === 'all' || row.dataset.group === filter) {
+          row.style.display = '';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+    });
+  });
+
+  // Animate bars on initial load
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      document.querySelectorAll('.stat-bar-fill').forEach(bar => {
+        const w = bar.style.width;
+        bar.style.width = '0%';
+        setTimeout(() => { bar.style.width = w; }, 100);
+      });
+    }, 300);
+  });
+</script>
+</body>
+</html>
